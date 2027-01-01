@@ -1,6 +1,37 @@
 # Vibe Release Check
 Offline, dependency-free release preflight for AI-assisted app builders. Findings are heuristic clues, not proven vulnerabilities or security assurance.
 
+## Build safely, learn as you go
+
+A free, open-source, local-first security workbench for independent developers using AI. We particularly welcome contributions from security engineers, educators and maintainers who can help improve detection, prevention and recovery. No product can eliminate every attack; our aim is transparent evidence, safer defaults and useful human review.
+
+| Component | Status |
+|---|---|
+| [Offline release checker](release_check.py) | Available: bounded source/config inspection |
+| [macOS app](macos/) | Source available; native interface |
+| [Secure Starter](secure-starter/) | Available as a tested scaffold candidate; real service integration still requires verification |
+| [Japanese phishing benchmark](benchmarks/ja-phishing/) | Synthetic evaluation seed; not a trained or independently validated detector |
+| Windows and malware engine integration | In development; see the roadmap |
+
+```mermaid
+flowchart LR
+  A[New app or SaaS] --> B[Secure Starter]
+  B --> C[Local release check]
+  D[Existing authorized app] --> C
+  C --> E[Review evidence and fix]
+  E --> F[Publish after verification]
+  F --> G[Monitor and detect]
+  G --> H[Contain and recover]
+  H --> C
+```
+
+The monitoring and recovery steps describe the roadmap and human-confirmed workflow; the current offline checker does not inspect live systems or automatically change them.
+
+[Development roadmap](https://github.com/koach08/vibe-release-check/issues/6) · [Independent security review](https://github.com/koach08/vibe-release-check/issues/1) · [Contribute](CONTRIBUTING.md) · [GitHub Sponsors](https://github.com/sponsors/koach08)
+
+**日本語:** AIで作ったアプリを、安全なひな形から作り、公開前に点検し、公開後も問題を見つけて復旧するための無料OSSです。専門家による改善・検証を歓迎します。実装済みと未実装を区別し、安全性は保証しません。
+
+
     python3 release_check.py /path/to/local/repo
     python3 release_check.py /path/to/local/repo --format json
     python3 release_check.py /path/to/local/repo --fail-on-high

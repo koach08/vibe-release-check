@@ -1,0 +1,28 @@
+{
+  "registry": "https://registry.npmjs.org/",
+  "versions": {
+    "@electric-sql/pglite": "0.6.4",
+    "@supabase/supabase-js": "2.121.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "lockfile_sha256": "0e55f7b73a5a82b6b4a2400601f4e8d30fd3aa9a3fdb5462a33b782f08e59f3a",
+  "resolved_hosts": [
+    "registry.npmjs.org"
+  ],
+  "audit_reported_vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "audit_is_not_security_guarantee": true,
+  "actual_supabase_auth_tested": false,
+  "actual_supabase_service_tested": false,
+  "pglite_sql_tested": true,
+  "next_sdk_synthetic_transport_tested": true
+}

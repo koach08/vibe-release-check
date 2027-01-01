@@ -1,0 +1,33 @@
+{
+  "engine": "PGlite in-memory PostgreSQL; synthetic auth shim (NOT actual Supabase auth)",
+  "results": [
+    {
+      "name": "anonymous table/rpc denied",
+      "ok": true
+    },
+    {
+      "name": "authenticated wrong role denied",
+      "ok": true
+    },
+    {
+      "name": "user A creates and reads own only",
+      "ok": true
+    },
+    {
+      "name": "user B cannot read A; creates B only",
+      "ok": true
+    },
+    {
+      "name": "direct own/other table write and quota table denied",
+      "ok": true
+    },
+    {
+      "name": "invalid input denied",
+      "ok": true
+    },
+    {
+      "name": "10 per user minute; 11th rate-limited; second user independent",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "transport": "actual Next route + actual Supabase SDK using in-process synthetic fetch only",
+  "results": [
+    {
+      "name": "anonymous denied",
+      "ok": true
+    },
+    {
+      "name": "bad bearer denied",
+      "ok": true
+    },
+    {
+      "name": "wrong role denied",
+      "ok": true
+    },
+    {
+      "name": "origin mismatch denied",
+      "ok": true
+    },
+    {
+      "name": "owner override denied",
+      "ok": true
+    },
+    {
+      "name": "verified SDK user A opens write, headers safe",
+      "ok": true
+    },
+    {
+      "name": "verified SDK user B distinct quota",
+      "ok": true
+    },
+    {
+      "name": "quota exhaustion 429",
+      "ok": true
+    },
+    {
+      "name": "SDK backend error fail closed",
+      "ok": true
+    }
+  ]
+}

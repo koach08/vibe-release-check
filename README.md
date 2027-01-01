@@ -12,7 +12,7 @@ A free, open-source, local-first security workbench for independent developers u
 | [Secure Starter](secure-starter/) | Available as a tested scaffold candidate; real service integration still requires verification |
 | [Japanese phishing benchmark](benchmarks/ja-phishing/) | Synthetic evaluation seed; not a trained or independently validated detector |
 | [Windows app](windows/) | Source preview; Windows-native API and GUI tests still required, no binary distributed |
-| Malware engine integration | In development; see the roadmap |
+| [Malware engine integration](experimental/clamav-adapter/) | Experimental adapter patch; synthetic tests only, real ClamAV installation and detection not verified |
 
 ```mermaid
 flowchart LR

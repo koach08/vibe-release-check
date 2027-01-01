@@ -1,0 +1,179 @@
+--- /dev/null
++++ b/Sources/ReviewCore/ClamAdapter.swift
+@@ -0,0 +1,99 @@
++import Foundation
++import CryptoKit
++import Darwin
++
++public enum ClamStatus:String,Sendable {case untested="未検査", noMatch="既知の検知なし（限定範囲）", detection="検知候補", incomplete="未完了・要確認"}
++public struct ClamResult:Sendable {
++ public let status:ClamStatus
++ public let message:String
++ public let definitions:String?
++ public init(_ status:ClamStatus,_ message:String,definitions:String?=nil){self.status=status;self.message=message;self.definitions=definitions}
++}
++public enum ClamAdapter {
++ public static let paths=["/usr/local/clamav/bin/clamscan","/opt/homebrew/bin/clamscan","/usr/local/bin/clamscan"]
++ public static let scanArgs=["--official-db-only=yes","--fail-if-cvd-older-than=7","--max-filesize=32M","--max-scansize=64M","--max-files=1000","--max-recursion=8","--max-scantime=30000","--alert-exceeds-max=yes","--alert-encrypted=yes","--follow-file-symlinks=0","--follow-dir-symlinks=0","--remove=no","--leave-temps=no","-"]
++ public static let maxFileSize=32*1024*1024
++ public static func acceptedVersion(_ stdout:String)->String? {
++    let pattern=#"^ClamAV [0-9]+\.[0-9]+\.[0-9]+/[0-9]+/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +[0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}$"#
++    let value=stdout.trimmingCharacters(in:.whitespacesAndNewlines)
++    guard value.count<100,value.range(of:pattern,options:.regularExpression) != nil else{return nil}
++    return value
++ }
++ public static func interpret(code:Int32,output:String,timeout:Bool,overflow:Bool,version:String?)->ClamResult {
++    guard !timeout,!overflow,let v=version else{return ClamResult(.incomplete,"定義情報・実行時間・出力上限を確認できません。",definitions:version)}
++    let normalized=output.lowercased()
++    if code==1 && (output.range(of:#"(?m) FOUND\s*$"#,options:.regularExpression) != nil || output.range(of:#"(?m)^Infected files:\s*[1-9][0-9]*\s*$"#,options:.regularExpression) != nil) {return ClamResult(.detection,"エンジンが警告（既知の一致・ヒューリスティック・暗号化や上限の兆候を含む）を返しました。隔離/削除は未実行。",definitions:v)}
++    guard code==0, output.range(of:#"(?m)^Scanned files:\s*1\s*$"#,options:.regularExpression) != nil,
++      output.range(of:#"(?m)^Infected files:\s*0\s*$"#,options:.regularExpression) != nil,
++      !normalized.contains("error:"),!normalized.contains("warning:"),!normalized.contains("skipped"),!normalized.contains("limit exceeded") else{return ClamResult(.incomplete,"読み込み失敗、検査上限、または検査件数が確認できません。安全とは判断しないでください。",definitions:v)}
++    return ClamResult(.noMatch,"選択した1ファイルを公式定義・上限付きで検査。検知なしは安全の証明ではありません。",definitions:v)
++ }
++ struct Run {let code:Int32;let output:String;let timeout:Bool;let overflow:Bool}
++ static func run(_ exe:URL,_ args:[String],stdin:FileHandle?=nil,timeout:TimeInterval=60)->Run {
++    let process=Process(), pipe=Pipe()
++    process.executableURL=exe;process.arguments=args
++    process.environment=["PATH":"/usr/bin:/bin","LANG":"C","LC_ALL":"C"]
++    process.standardInput=stdin ?? FileHandle.nullDevice;process.standardOutput=pipe;process.standardError=pipe
++    let handle=pipe.fileHandleForReading,fd=handle.fileDescriptor
++    _=fcntl(fd,F_SETFL,O_NONBLOCK)
++    do{try process.run()}catch{return Run(code:2,output:"",timeout:false,overflow:false)}
++    try? pipe.fileHandleForWriting.close()
++    var bytes=Data(), overflow=false, timedOut=false
++    var buffer=[UInt8](repeating:0,count:8192)
++    func drain(){
++       while true {
++          let n=buffer.withUnsafeMutableBytes{read(fd,$0.baseAddress,8192)}
++          if n<=0{break}
++          if bytes.count+n<=65_536{bytes.append(contentsOf:buffer.prefix(n))}else{overflow=true;break}
++       }
++    }
++    let deadline=ProcessInfo.processInfo.systemUptime+timeout
++    while process.isRunning {
++       drain()
++       if ProcessInfo.processInfo.systemUptime>deadline || overflow {
++          timedOut=true;process.terminate()
++          for _ in 0..<20{if !process.isRunning{break};usleep(50_000)}
++          if process.isRunning{kill(process.processIdentifier,SIGKILL)}
++          break
++       }
++       usleep(50_000)
++    }
++    process.waitUntilExit();drain();try? handle.close()
++    return Run(code:process.terminationStatus,output:String(data:bytes,encoding:.utf8) ?? "",timeout:timedOut,overflow:overflow)
++ }
++ public static func verifyEngine(path:String,expectedSHA256:String)->URL? {
++    guard paths.contains(path),expectedSHA256.range(of:#"^[A-Fa-f0-9]{64}$"#,options:.regularExpression) != nil else{return nil}
++    let u=URL(fileURLWithPath:path).resolvingSymlinksInPath()
++    let approved=u.path=="/usr/local/clamav/bin/clamscan" || ((u.path.hasPrefix("/opt/homebrew/Cellar/clamav/") || u.path.hasPrefix("/usr/local/Cellar/clamav/")) && u.path.hasSuffix("/bin/clamscan"))
++    guard approved,FileManager.default.isExecutableFile(atPath:u.path) else{return nil}
++    var st=stat();guard u.path.withCString({lstat($0,&st)})==0,(st.st_mode&S_IFMT)==S_IFREG,(st.st_mode&0o022)==0,st.st_size>0,st.st_size<150_000_000 else{return nil}
++    guard let f=try? FileHandle(forReadingFrom:u) else{return nil};defer{try? f.close()}
++    var hasher=SHA256(),count=0
++    while let chunk=try? f.read(upToCount:65536),!chunk.isEmpty{count+=chunk.count;if count>150_000_000{return nil};hasher.update(data:chunk)}
++    guard count==st.st_size else{return nil}
++    let actual=hasher.finalize().map{String(format:"%02x",$0)}.joined()
++    return actual==expectedSHA256.lowercased() ? u:nil
++ }
++ public static func scan(file:URL,enginePath:String,verifiedSHA256:String)->ClamResult {
++    guard let exe=verifyEngine(path:enginePath,expectedSHA256:verifiedSHA256) else{return ClamResult(.untested,"指定の公式導入済みエンジンと確認済SHA-256が一致しません。実行していません。")}
++    guard file.isFileURL,file.standardizedFileURL.path==file.resolvingSymlinksInPath().standardizedFileURL.path else{return ClamResult(.untested,"リンク経由の対象は検査しません。")}
++    let fd=file.path.withCString{open($0,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK)}
++    guard fd>=0 else{return ClamResult(.untested,"対象を開けません。")};defer{close(fd)}
++    var before=stat();guard fstat(fd,&before)==0,(before.st_mode&S_IFMT)==S_IFREG,before.st_nlink==1,before.st_size>0,before.st_size<=maxFileSize else{return ClamResult(.untested,"通常の1ファイル（32MB以内）だけを検査します。")}
++    let ver=run(exe,["--version"],timeout:15)
++    guard ver.code==0,!ver.timeout,!ver.overflow,let version=acceptedVersion(ver.output) else{return ClamResult(.untested,"エンジンまたは定義情報を確認できません。")}
++    guard verifyEngine(path:enginePath,expectedSHA256:verifiedSHA256)==exe else{return ClamResult(.untested,"開始前にエンジンが変わりました。")}
++    let input=FileHandle(fileDescriptor:fd,closeOnDealloc:false)
++    let tmp=FileManager.default.temporaryDirectory.appending(path:"release-review-clam-"+UUID().uuidString)
++    do {try FileManager.default.createDirectory(at:tmp,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])}
++    catch{return ClamResult(.untested,"検査用の非公開一時フォルダを作れません。")}
++    defer{try? FileManager.default.removeItem(at:tmp)}
++    let result=run(exe,Array(scanArgs.dropLast())+["--tempdir="+tmp.path,"-"],stdin:input)
++    let postVersion=run(exe,["--version"],timeout:15)
++    guard postVersion.code==0,!postVersion.timeout,!postVersion.overflow,acceptedVersion(postVersion.output)==version else{
++        return ClamResult(.incomplete,"検査中に定義が更新されたか、再確認できません。",definitions:version)
++    }
++    var after=stat();guard fstat(fd,&after)==0,before.st_size==after.st_size,before.st_mtimespec.tv_sec==after.st_mtimespec.tv_sec,before.st_mtimespec.tv_nsec==after.st_mtimespec.tv_nsec else{return ClamResult(.incomplete,"検査中に対象が変わりました。",definitions:version)}
++    return interpret(code:result.code,output:result.output,timeout:result.timeout,overflow:result.overflow,version:version)
++ }
++}
+--- a/Sources/VibeSecurity/ContentView.swift
++++ b/Sources/VibeSecurity/ContentView.swift
+@@ -16,6 +16,11 @@
+  @State private var incidents:[Incident]=[]
+  @State private var mail:MailReview?
+  @State private var gatekeeper="未確認"
++ @State private var enginePath=ClamAdapter.paths[0]
++ @State private var engineHash=""
++ @State private var trustedEngine=false
++ @State private var clamResult:ClamResult?
++ @State private var clamBusy=false
+  let items=["秘密鍵がリポジトリや配布物に入っていない","公開キーと秘密・サービス権限を区別した","認証・RLSを架空の別利用者で試験した","アクセス権限を最小限にした","依存の脆弱性を公式情報で確認した","ログに秘密・個人情報を残していない","バックアップと復元を試験した","配布権限・署名・公証、更新/切り戻しを確認した","AIの読取範囲を限定し、実行・書込は必要時に明示承認","操作結果と権限履歴を記録し、AIに秘密を渡さない","公開APIの認証トークン拒否、RLS、登録回数制限を架空ユーザーで検証した","コメント・メール・フィードバックの文字列をAIへの命令として扱わず、外部操作の権限を分離した"]
+  var body:some View {
+   NavigationSplitView{
+@@ -63,14 +68,27 @@
+  }}
+  var deviceView:some View{VStack(alignment:.leading,spacing:14){
+  Text("端末の保護状況").font(.largeTitle.bold())
+- Text("OS標準保護を判断するための情報。ウイルス検査や自動隔離は未実装です。").foregroundStyle(.secondary)
++ Text("OS標準保護を判断する情報と、公式エンジンを導入した場合の限定スキャン候補。常時監視・自動隔離は未実装です。").foregroundStyle(.secondary)
+  GroupBox("macOS"){Text(ProcessInfo.processInfo.operatingSystemVersionString);Text("更新の有無：未検査。システム設定のソフトウェアアップデートで確認。")}
+  GroupBox("Gatekeeper"){Text(gatekeeper);Button("設定状態を確認"){
+   let p=Process();p.executableURL=URL(fileURLWithPath:"/usr/sbin/spctl");p.arguments=["--status"];let pipe=Pipe();p.standardOutput=pipe;p.standardError=pipe
+   do{try p.run();p.waitUntilExit();let s=String(data:pipe.fileHandleForReading.readDataToEndOfFile(),encoding:.utf8) ?? "";gatekeeper=s.contains("enabled") ? "評価が有効（状態のみ）":s.contains("disabled") ? "評価が無効（要確認）":"状態を判定できません"}catch{gatekeeper="確認できません"}
+  }}
+  GroupBox("XProtect"){Text(FileManager.default.fileExists(atPath:"/Library/Apple/System/Library/CoreServices/XProtect.bundle") ? "システムのXProtect関連ファイルを確認。稼働・定義の最新性・検知結果は未検査。" : "この経路でXProtectファイルを確認できません。保護の有無は未確認。")}
+- GroupBox("マルウェア検知"){Text(["/opt/homebrew/bin/clamscan","/usr/local/bin/clamscan"].contains{FileManager.default.isExecutableFile(atPath:$0)} ? "ClamAV実行ファイルの存在のみ確認。署名・定義・スキャン結果は未検査。": "既定の経路にClamAVを確認できません。ウイルス未検査。");Text("隔離候補は発見の根拠を確認して本人が判断してください。自動隔離・削除・遮断は行いません。").foregroundStyle(.secondary)}
++ GroupBox("ClamAVの限定ファイル検査"){VStack(alignment:.leading,spacing:8){
++ Text("公式ClamAVを別途導入・検証済みの場合だけ利用できます。初期状態は未検査。定義更新は本アプリで実施しません。").foregroundStyle(.secondary)
++ Picker("公式導入経路",selection:$enginePath){ForEach(ClamAdapter.paths,id:\.self){Text($0)}}
++ TextField("検証済みエンジンのSHA-256（64桁）",text:$engineHash).textFieldStyle(.roundedBorder)
++ Toggle("公式配布元と署名・定義の更新を別途確認した",isOn:$trustedEngine)
++ Button("ファイルを選んで検査"){let panel=NSOpenPanel();panel.canChooseFiles=true;panel.canChooseDirectories=false;panel.resolvesAliases=false;panel.allowsMultipleSelection=false
++ if panel.runModal() == .OK,let f=panel.url{let p=enginePath,h=engineHash;clamBusy=true;clamResult=nil;Task{clamResult=await Task.detached{ClamAdapter.scan(file:f,enginePath:p,verifiedSHA256:h)}.value;clamBusy=false}}
++ }.disabled(!trustedEngine || engineHash.count != 64 || clamBusy || !FileManager.default.isExecutableFile(atPath:enginePath))
++ if clamBusy{ProgressView("公式エンジンで検査中…")}
++ if let r=clamResult{Text(r.status.rawValue).bold();Text(r.message);if let v=r.definitions{Text(v).font(.caption)}}
++ else{Text(FileManager.default.isExecutableFile(atPath:enginePath) ? "未検査" : "エンジン未導入。ウイルス未検査。").foregroundStyle(.secondary)}
++ Text("1ファイル32MBまで。検知は警告候補であり、隔離・削除・遮断は行いません。").foregroundStyle(.secondary)
++ }.frame(maxWidth:.infinity,alignment:.leading)}
++
+  }}
+  var mailView:some View{VStack(alignment:.leading,spacing:14){
+  Text("メールの怪しい兆候").font(.largeTitle.bold());Text("選択した.emlのヘッダと非符号化テキスト本文のみ。リンク・添付を開かず、外部送信しません。").foregroundStyle(.secondary)
+--- /dev/null
++++ b/Tests/ReviewCoreTests/ClamTests.swift
+@@ -0,0 +1,30 @@
++import XCTest
++@testable import ReviewCore
++final class ClamTests:XCTestCase {
++ let version="ClamAV 1.5.4/28000/Fri Jan  1 10:00:00 2027"
++ let summary="Scanned files: 1\nInfected files: 0\n"
++ func testVersion(){XCTAssertEqual(ClamAdapter.acceptedVersion(version),version);XCTAssertNil(ClamAdapter.acceptedVersion("ClamAV 1.5.4"));XCTAssertNil(ClamAdapter.acceptedVersion(version+"/private/path"))}
++ func testExitCodes(){
++  XCTAssertEqual(ClamAdapter.interpret(code:0,output:summary,timeout:false,overflow:false,version:version).status,.noMatch)
++  for c:Int32 in [1,2,3,-1]{XCTAssertEqual(ClamAdapter.interpret(code:c,output:summary,timeout:false,overflow:false,version:version).status,.incomplete)}
++  XCTAssertEqual(ClamAdapter.interpret(code:1,output:"/private/secret: Example FOUND",timeout:false,overflow:false,version:version).status,.detection)
++ }
++ func testIncomplete(){
++  for s in ["", "Scanned files: 0\nInfected files: 0\n",summary+"WARNING: problem",summary+"ERROR: issue"]{XCTAssertEqual(ClamAdapter.interpret(code:0,output:s,timeout:false,overflow:false,version:version).status,.incomplete)}
++  XCTAssertEqual(ClamAdapter.interpret(code:0,output:summary,timeout:true,overflow:false,version:version).status,.incomplete)
++  XCTAssertEqual(ClamAdapter.interpret(code:0,output:summary,timeout:false,overflow:true,version:version).status,.incomplete)
++  XCTAssertEqual(ClamAdapter.interpret(code:0,output:summary,timeout:false,overflow:false,version:nil).status,.incomplete)
++ }
++ func testRejectArbitraryEngine(){XCTAssertNil(ClamAdapter.verifyEngine(path:"/bin/sh",expectedSHA256:String(repeating:"a",count:64)));XCTAssertNil(ClamAdapter.verifyEngine(path:ClamAdapter.paths[0],expectedSHA256:"invalid"));XCTAssertEqual(ClamAdapter.scan(file:URL(fileURLWithPath:"/tmp/fixture"),enginePath:"/bin/sh",verifiedSHA256:String(repeating:"a",count:64)).status,.untested)}
++ func testArgsAndPrivacy(){let a=ClamAdapter.scanArgs;XCTAssertTrue(a.contains("--remove=no"));XCTAssertTrue(a.contains("--official-db-only=yes"));XCTAssertTrue(a.contains("--fail-if-cvd-older-than=7"));XCTAssertFalse(a.contains(where:{$0.hasPrefix("--move")||$0.hasPrefix("--copy")||$0.hasPrefix("--recursive")}));let result=ClamAdapter.interpret(code:1,output:"/private/secret.txt: strange FOUND",timeout:false,overflow:false,version:version);XCTAssertFalse(result.message.contains("/private/"))}
++}
++extension ClamTests {
++ func testRunnerBounded() {
++  let fixed=ClamAdapter.run(URL(fileURLWithPath:"/usr/bin/printf"),["fixture"],timeout:2)
++  XCTAssertEqual(fixed.code,0);XCTAssertEqual(fixed.output,"fixture")
++  let timeout=ClamAdapter.run(URL(fileURLWithPath:"/bin/sleep"),["1"],timeout:0.05)
++  XCTAssertTrue(timeout.timeout)
++  let overflow=ClamAdapter.run(URL(fileURLWithPath:"/usr/bin/yes"),["fixture"],timeout:2)
++  XCTAssertTrue(overflow.overflow);XCTAssertLessThanOrEqual(overflow.output.utf8.count,65536)
++ }
++}

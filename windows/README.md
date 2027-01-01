@@ -52,8 +52,12 @@ or contain secrets even after pattern redaction. Do not share them casually.
   in a separate incident record approved for your organization.
 
 ## Validation status
-Synthetic core tests passed on macOS. Windows native Handle API and desktop UI
-are **not yet run on Windows**. Tkinter was unavailable on the macOS test Python.
+Synthetic core tests passed on macOS. On the Windows standard GitHub-hosted
+runner (windows-2025, Python 3.12), all 15 synthetic tests passed, including
+native file handles, junction checks and the Tk learning GUI widget smoke.
+See [the CI receipt](https://github.com/koach08/vibe-release-check/actions/runs/53119745313)
+for the tested preview revision. This is not a physical-user-PC acceptance test.
+Tkinter was unavailable on the macOS test Python.
 Before public release of an executable, run on Windows 10/11 with NTFS fixtures
 including local/remote drive, hardlink, junction, reparse/cloud files, ADS,
 mixed case and concurrent mutation; test GUI and accessibility. Do not
@@ -67,6 +71,11 @@ Official guidance:
 - https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew
 
 ## Source only / ソース公開
-This original source is published under the repository's MIT license. No executable, Windows installer, signing credentials, real email, production logs, secrets or actual incident data are distributed. The Windows-specific filesystem and GUI runtime are unverified; tests on macOS establish only the portable synthetic core. This is not antivirus, intrusion detection, or proof of release safety.
+This original source is published under the repository's MIT license. No executable, Windows installer, signing credentials, real email, production logs, secrets or actual incident data are distributed. Selected Windows-specific filesystem and GUI paths passed the cited Windows CI tests; physical-PC compatibility and overall protection remain unverified. This is not antivirus, intrusion detection, or proof of release safety.
 
-日本語：Windows版のソース候補を公開します。macOS上の合成テストは実施済みですが、Windows実機・Windows専用ファイルハンドル・GUIの動作は未検証です。バイナリ配布、実メール、個人・秘密情報、実事件ログは含みません。専門家による独立査読・Windows実機検証を歓迎します。
+日本語：Windows版のソース候補を公開します。macOSの合成テストに加え、Windows標準CIでネイティブファイルハンドル・GUIを含む15試験を通過しました。利用者の実機、署名・配布、本体の実防御は未検証です。バイナリ配布、実メール、個人・秘密情報、実事件ログは含みません。専門家による独立査読・Windows実機検証を歓迎します。
+
+### Synthetic learning GUI candidate
+Adds a separate optional learning row to the existing desktop UI. The scanner demonstration uses two generated fictional fixture folders, not a selected project. The layered-defense explanation is a fixed conceptual model, not the actual abuse-prevention backend. No real credentials, defense configuration, account or IP is read; no network, paid operation, blocking or settings change occurs. Python core tests can run on POSIX; selected Tkinter/NTFS paths passed Windows CI.
+
+This preview also has a Windows-native Tk widget smoke test, exercising the actual synthetic-only learning button, report view, scenario picker and defense explanation. A pass verifies widget invocation on the CI runner only, not visual taste, accessibility, every desktop interaction, a distributed executable or real security controls. The linked Actions receipt records the actual result. No prevention backend is installed or active.

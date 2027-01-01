@@ -70,3 +70,8 @@ Official guidance:
 This original source is published under the repository's MIT license. No executable, Windows installer, signing credentials, real email, production logs, secrets or actual incident data are distributed. The Windows-specific filesystem and GUI runtime are unverified; tests on macOS establish only the portable synthetic core. This is not antivirus, intrusion detection, or proof of release safety.
 
 日本語：Windows版のソース候補を公開します。macOS上の合成テストは実施済みですが、Windows実機・Windows専用ファイルハンドル・GUIの動作は未検証です。バイナリ配布、実メール、個人・秘密情報、実事件ログは含みません。専門家による独立査読・Windows実機検証を歓迎します。
+
+### Synthetic learning GUI candidate
+Adds a separate optional learning row to the existing desktop UI. The scanner demonstration uses two generated fictional fixture folders, not a selected project. The layered-defense explanation is a fixed conceptual model, not the actual abuse-prevention backend. No real credentials, defense configuration, account or IP is read; no network, paid operation, blocking or settings change occurs. Python core tests can run on POSIX; actual Windows Tkinter/NTFS runtime remains unverified.
+
+This preview also has a Windows-native Tk widget smoke test, exercising the actual synthetic-only learning button, report view, scenario picker and defense explanation. A pass verifies widget invocation on the CI runner only, not visual taste, accessibility, every desktop interaction, a distributed executable or real security controls. Native Windows checks may pass, fail or be unavailable; do not claim a result before the Actions receipt.

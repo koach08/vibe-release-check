@@ -1,0 +1,29 @@
+name: Windows learning preview synthetic verification
+on:
+  push:
+    branches: ['preview/windows-learning-20270101']
+permissions:
+  contents: read
+concurrency:
+  group: windows-learning-preview
+  cancel-in-progress: false
+jobs:
+  synthetic-preview:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Run only local synthetic Windows and GUI tests
+        shell: pwsh
+        working-directory: windows
+        env:
+          PYTHONUTF8: '1'
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: python -B -m unittest -v

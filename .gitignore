@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+report.json
+report.md
+.env
+.env.*

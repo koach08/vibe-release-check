@@ -1,0 +1,2 @@
+# Contributing
+Welcome defensive checks, synthetic regression tests, docs and independent review. Submit fictional minimal reproducctions only; never real credentials, user data or incident details. Run python3 -m unittest -v. Preserve default offline, read-only, no-dependency trust boundary. No offensive probes, automatic credential validation or remediation. Document heuristic scope, false positives and uncertainty.

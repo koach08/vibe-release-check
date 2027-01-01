@@ -1,0 +1,2 @@
+# Responsible disclosure
+For vulnerabilities in Vibe Release Check itself, use private repository security advisory reporting (if enabled) or privately contact a maintainer. Supply affected version, synthetic reproduction, impact and proposed fix. Do not publish actual secrets, user data or exploitation details in public issues. Coordinate remediation, regression tests and disclosure; no response-time promise during preview. Only inspect authorized repositories.

@@ -11,7 +11,7 @@ A free, open-source, local-first security workbench for independent developers u
 | [macOS app](macos/) | Source available; native interface |
 | [Secure Starter](secure-starter/) | Available as a tested scaffold candidate; real service integration still requires verification |
 | [Japanese phishing benchmark](benchmarks/ja-phishing/) | Synthetic evaluation seed; not a trained or independently validated detector |
-| [Windows app](windows/) | Source preview; Windows-native API and GUI tests still required, no binary distributed |
+| [Windows app](windows/) | Source preview; [11/11 tests on Windows Server 2025](https://github.com/koach08/vibe-release-check/actions/runs/53116039947). Windows 11 GUI/signing not yet verified; no binary distributed |
 | [Malware engine integration](experimental/clamav-adapter/) | Experimental adapter patch; synthetic tests only, real ClamAV installation and detection not verified |
 
 ```mermaid

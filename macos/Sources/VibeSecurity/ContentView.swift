@@ -64,6 +64,7 @@ struct ContentView: View {
  var deviceView:some View{VStack(alignment:.leading,spacing:14){
  Text("端末の保護状況").font(.largeTitle.bold())
  Text("OS標準保護を判断するための情報。ウイルス検査や自動隔離は未実装です。").foregroundStyle(.secondary)
+ Button("架空の防御レイヤーを学ぶ",systemImage:"book.closed"){tab = .learn}.buttonStyle(.bordered)
  GroupBox("macOS"){Text(ProcessInfo.processInfo.operatingSystemVersionString);Text("更新の有無：未検査。システム設定のソフトウェアアップデートで確認。")}
  GroupBox("Gatekeeper"){Text(gatekeeper);Button("設定状態を確認"){
   let p=Process();p.executableURL=URL(fileURLWithPath:"/usr/sbin/spctl");p.arguments=["--status"];let pipe=Pipe();p.standardOutput=pipe;p.standardError=pipe
@@ -78,6 +79,6 @@ struct ContentView: View {
  Button("架空例を確認"){mail=MailReview.inspect("From: fixture@example.test\nReply-To: fixture@other.test\nAuthentication-Results: fixture; dmarc=fail\n\nhttp://example.test")}
  if let r=mail{ForEach(r.findings,id:\.self){Label($0,systemImage:"exclamationmark.triangle").foregroundStyle(.orange)};ForEach(r.notes,id:\.self){Text($0).foregroundStyle(.secondary)}}
  }}
- var learningView:some View{VStack(alignment:.leading,spacing:12){Text("安全性を自分で判断する").font(.largeTitle.bold());ForEach(lessons,id:\.0){l in GroupBox(l.0){Text(l.1).frame(maxWidth:.infinity,alignment:.leading).padding(6)}}}}
+ var learningView:some View{VStack(alignment:.leading,spacing:12){Text("安全性を自分で判断する").font(.largeTitle.bold());LearningPanel();ForEach(lessons,id:\.0){l in GroupBox(l.0){Text(l.1).frame(maxWidth:.infinity,alignment:.leading).padding(6)}}}}
  let lessons:[(String,String)]=[("公開キーと秘密鍵","公開用キーがあっても、データへのアクセス制御は必要。管理・サービス権限やAPI秘密鍵はサーバーだけで管理。漏れた可能性があれば値を貼り付けず、失効・再発行を検討。"),("認証とRLS","ログインは本人確認。RLSは行単位の権限を制御する仕組み。別の架空利用者が他人の行を読めない・書けないことを試験する。"),("権限・ログ","最小権限で、不要な接続や外部アクセスを避ける。ログは日時・結果・根拠を記録し、秘密や個人情報を残さない。"),("試行と成功","失敗ログや怪しいURLだけでは侵入成功とは断定できない。認証結果・実際の読み書き・影響範囲を分けて確認する。"),("バックアップ","存在だけでなく復元を試験。元のファイルを無断削除せず、更新前の版と復元手順を確保。"),("静的点検の限界","検出はパターン一致による候補。誤検知・見逃しがある。CVE、マルウェア、実際の侵入やサーバー権限は別の専門的な確認が必要。")]
 }
